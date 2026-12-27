@@ -45,7 +45,7 @@ pip install -r requirements.txt
 
 ```powershell
 # 克隆到用户级 skills 目录
-git clone https://github.com/Fumo2007/document-pipeline.git `
+git clone https://github.com/FUMO2007/document-pipeline.git `
   "$env:USERPROFILE\.dsh\skills\document-pipeline"
 ```
 
