@@ -1,0 +1,12 @@
+{
+  "id": "generic",
+  "label": "通用文档",
+  "description": "不确定类型或普通文档，默认不强制固定小节。",
+  "required_sections": [],
+  "chunk_chars": 6000,
+  "pdf_pages_per_chunk": 5,
+  "pptx_slides_per_chunk": 8,
+  "code_check": false,
+  "default_formats": ["md"],
+  "notes_guidance": "保留原文中的关键信息、表格、代码和来源标记。可根据用户目标压缩重复内容，但不要删改代码块。"
+}

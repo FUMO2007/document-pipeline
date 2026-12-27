@@ -1,0 +1,12 @@
+{
+  "id": "meeting",
+  "label": "会议纪要",
+  "description": "会议记录、讨论和行动项整理。",
+  "required_sections": [],
+  "chunk_chars": 6000,
+  "pdf_pages_per_chunk": 5,
+  "pptx_slides_per_chunk": 8,
+  "code_check": false,
+  "default_formats": ["md"],
+  "notes_guidance": "按议题、讨论要点、决定、待办事项整理；待办事项尽量保留负责人和时间；不要补写会议没有提到的信息。"
+}

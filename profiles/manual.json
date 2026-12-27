@@ -1,0 +1,12 @@
+{
+  "id": "manual",
+  "label": "操作手册",
+  "description": "操作说明、流程手册或技术文档整理。",
+  "required_sections": [],
+  "chunk_chars": 6000,
+  "pdf_pages_per_chunk": 5,
+  "pptx_slides_per_chunk": 8,
+  "code_check": false,
+  "default_formats": ["md"],
+  "notes_guidance": "按概述、前置条件、步骤、注意事项整理；步骤保持顺序和可执行性；保留命令、参数和警告信息。"
+}

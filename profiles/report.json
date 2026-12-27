@@ -1,0 +1,12 @@
+{
+  "id": "report",
+  "label": "报告/论文摘要",
+  "description": "报告、论文或调研材料的摘要与结构化整理。",
+  "required_sections": [],
+  "chunk_chars": 6000,
+  "pdf_pages_per_chunk": 5,
+  "pptx_slides_per_chunk": 8,
+  "code_check": false,
+  "default_formats": ["md"],
+  "notes_guidance": "优先保留摘要、研究问题/背景、方法、结果、结论与建议；区分事实、数据和作者观点；保留来源和页码信息。"
+}

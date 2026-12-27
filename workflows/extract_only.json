@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "extract_only",
+  "description": "只提取并分块，不校验、不渲染",
+  "stages": [
+    {
+      "id": "extract",
+      "use": "extract"
+    }
+  ]
+}

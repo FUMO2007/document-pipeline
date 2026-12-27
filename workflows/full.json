@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "full",
+  "description": "提取后先校验；只有校验通过才渲染输出",
+  "stages": [
+    {
+      "id": "extract",
+      "use": "extract"
+    },
+    {
+      "id": "validate",
+      "use": "validate"
+    },
+    {
+      "id": "render",
+      "use": "render",
+      "when": "validation.ok",
+      "params": {
+        "formats": "${formats}"
+      }
+    }
+  ]
+}

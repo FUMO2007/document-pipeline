@@ -1,0 +1,12 @@
+{
+  "id": "course",
+  "label": "课程讲义",
+  "description": "课程复习笔记/讲义。",
+  "required_sections": ["本章导览", "知识点梳理", "典型代码示例", "高频考点", "易错点", "考前速记"],
+  "chunk_chars": 6000,
+  "pdf_pages_per_chunk": 8,
+  "pptx_slides_per_chunk": 10,
+  "code_check": true,
+  "default_formats": ["md"],
+  "notes_guidance": "按本章导览、知识点梳理、典型代码示例、高频考点、易错点、考前速记六节整理；保留所有示例代码和对应输出；明确区分课件结论与补充说明。"
+}

@@ -1,0 +1,214 @@
+@page { size: A4; }
+
+:root {
+  --paper: #ffffff;
+  --ink: #1e1c19;
+  --ink-2: #5f5a52;
+  --ink-3: #8e887e;
+  --line: #ddd7cb;
+  --line-soft: #ebe6dc;
+  --accent: #c8483a;
+  --cream: #f5f1e8;
+  --cream-2: #faf8f3;
+}
+
+html { background: var(--paper); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 10.2pt;
+  line-height: 1.78;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.doc { width: 170mm; margin: 0 auto; }
+
+p {
+  margin: 0 0 2.6mm;
+  text-align: justify;
+  orphans: 2;
+  widows: 2;
+}
+
+strong { font-weight: 700; color: #161411; }
+
+code {
+  font-family: Consolas, "Microsoft YaHei", monospace;
+  font-size: 0.92em;
+  background: #f3efe5;
+  color: #2f2a23;
+  padding: 0.25mm 1.1mm;
+  border-radius: 1mm;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  font-family: Consolas, "Microsoft YaHei", monospace;
+  font-size: 8.5pt;
+  line-height: 1.52;
+  color: #28231d;
+  background: #f6f3ec;
+  border-left: 1.2mm solid #d4c8b6;
+  border-radius: 1.2mm;
+  margin: 2.2mm 0 4.5mm;
+  padding: 4mm 4.5mm;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  break-inside: avoid;
+}
+
+pre code { background: none; padding: 0; font-size: inherit; border-radius: 0; }
+li { break-inside: avoid; }
+
+.code-block {
+  margin: 2.2mm 0 4.5mm;
+  break-inside: avoid;
+}
+
+.code-block pre { margin: 0; }
+
+.code-label {
+  margin: 0 0 1.4mm;
+  color: #9a9183;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 7.2pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  break-after: avoid;
+}
+
+.code-block.output .code-label { color: #b07063; }
+.code-block.output pre { border-left-color: #c7a79b; }
+
+.tok-kw { font-weight: 700; color: #24201b; }
+.tok-type { color: #6b5c4b; }
+.tok-str { color: #7c4939; }
+.tok-com { color: #948b7e; }
+.tok-pre { color: #796a57; }
+.tok-num { color: #6d5e4e; }
+
+h1, h2, h3, h4 { color: #171512; }
+
+h1 {
+  margin: 0 0 8mm;
+  font-size: 25pt;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  break-after: avoid;
+}
+
+h1::after {
+  content: "";
+  display: block;
+  width: 24mm;
+  height: 1.3mm;
+  margin-top: 4.5mm;
+  background: var(--accent);
+}
+
+h2 {
+  margin: 7mm 0 3mm;
+  padding-top: 2mm;
+  border-top: 0.55pt solid var(--line);
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 1.35;
+  break-after: avoid;
+}
+
+h2::before {
+  content: "";
+  display: inline-block;
+  width: 2.3mm;
+  height: 2.3mm;
+  margin-right: 2.8mm;
+  background: var(--accent);
+  vertical-align: 0.12em;
+}
+
+h3 {
+  margin: 5.5mm 0 2mm;
+  font-size: 12.2pt;
+  font-weight: 700;
+  line-height: 1.45;
+  break-after: avoid;
+}
+
+h4 {
+  margin: 4.5mm 0 1.5mm;
+  font-size: 10.6pt;
+  font-weight: 700;
+  color: #3d3730;
+  break-after: avoid;
+}
+
+h1 + p, h2 + p, h3 + p, h4 + p { break-after: avoid; }
+p:has(+ .code-block) { break-after: avoid; }
+
+ul, ol { margin: 0 0 3mm; padding-left: 5.6mm; }
+li { margin: 0.6mm 0; }
+li > p { margin: 0 0 1.2mm; }
+li > p:first-child { margin-top: 0; }
+li > p:last-child { margin-bottom: 0; }
+li > ul, li > ol { margin: 1mm 0 1.5mm; }
+li::marker { color: #968e82; }
+
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 3mm;
+  margin: 2.6mm 0 4.2mm;
+  padding: 3mm 4mm;
+  background: #f7f3eb;
+  border-left: 1.2mm solid var(--accent);
+  break-inside: avoid;
+}
+
+.callout-label {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 8.8pt;
+  font-weight: 700;
+  line-height: 1.78;
+  white-space: nowrap;
+}
+
+.callout-body { flex: 1 1 auto; min-width: 0; }
+.callout-body p { margin: 0; text-align: left; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 3mm 0 5mm;
+  font-size: 9pt;
+  line-height: 1.55;
+  break-inside: auto;
+}
+
+th, td {
+  border-bottom: 0.5pt solid var(--line-soft);
+  padding: 2.1mm 2.4mm;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #f5f1e8;
+  font-weight: 700;
+  color: #3d3730;
+  border-bottom: 0.8pt solid #d0c7b8;
+}
+
+tr { break-inside: avoid; }
+
+hr {
+  border: none;
+  border-top: 0.55pt solid var(--line);
+  margin: 5mm 0;
+}
