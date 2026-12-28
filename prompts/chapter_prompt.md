@@ -5,14 +5,15 @@
 ## 输入
 
 - 工作任务目录：`<WORK_DIR>`
-- 章节文件：`<WORK_DIR>/chapters/<CHAPTER_ID>.md`
-- 章节元数据：`<WORK_DIR>/manifest.json` 中 `chapters` 列表里 id 为 `<CHAPTER_ID>` 的条目
-- 该章节的块文件：`<WORK_DIR>/chunks/<CHUNK_ID>.md`，按 manifest 的 `chunk_ids` 顺序阅读
+- 过程目录：`<PROCESS_DIR>`（manifest、章节、块和章节稿都在这个目录下）
+- 章节文件：`<PROCESS_DIR>/chapters/<CHAPTER_ID>.md`
+- 章节元数据：`<PROCESS_DIR>/manifest.json` 中 `chapters` 列表里 id 为 `<CHAPTER_ID>` 的条目
+- 该章节的块文件：`<PROCESS_DIR>/chunks/<CHUNK_ID>.md`，按 manifest 的 `chunk_ids` 顺序阅读
 - profile：`<PROFILE>`；读取其中的 `notes_guidance`、`required_sections`
 
 ## 输出
 
-只写一个文件：`<WORK_DIR>/final_chapters/<CHAPTER_ID>.md`。
+只写一个文件：`<PROCESS_DIR>/final_chapters/<CHAPTER_ID>.md`。
 
 要求：
 

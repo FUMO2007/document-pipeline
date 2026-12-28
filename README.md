@@ -16,6 +16,7 @@
 - **章节识别**：PDF 顶层书签 → 页首“第X章 / Chapter N”→ 文件名；DOCX/Markdown 以 H1 为章，PPTX 以页标题或文件名归类。
 - **类型 profile**：`auto`、`generic`、`course`、`report`、`meeting`、`manual`。
 - **自动并行章节 worker**：通过 DSH `workflow` 工具 + `workflows/notes.js`，只处理尚未完成章节稿的章节。
+- **统一过程目录**：所有中间产物固定放在 `<工作任务目录>/process/`，`output/` 只放最终交付物；旧的任务根目录布局会自动迁移。
 - **校验门**：章节结构、代码围栏、章节稿完整性；`course` profile 可选启用 C++ 编译/输出验证。
 - **增量处理**：`extract --resume`（别名 `--only-changed`）只重算变化输入；未变化章节稿保留，变化章节稿清理。
 - **本地缓存**：OCR 按图片/PDF 页缓存，代码检查按源码 hash 缓存。
@@ -84,7 +85,29 @@ git clone https://github.com/FUMO2007/document-pipeline.git `
   --resume
 ```
 
-`--resume` 会复用未变化输入、章节和章节稿；它不会把旧 PDF 冒充新结果。需要完整重跑时用 `--force`，但 `--force` 会清空已整理的 `final_chapters/`、`final_chunks/` 和 `output/`。
+`--resume` 会复用未变化输入、章节和章节稿；它不会把旧 PDF 冒充新结果。需要完整重跑时用 `--force`，但 `--force` 会清空整个 `process/` 和 `output/`，包括已整理的章节稿。
+
+### 工作任务目录布局
+
+过程文件和交付物必须分开：
+
+```text
+<工作任务目录>/
+  process/                 # 所有过程文件的唯一根目录
+    manifest.json
+    normalized/
+    chapters/
+    chunks/
+    final_chapters/
+    final_chunks/
+    reports/
+    final.md
+    notes_jobs.json
+  output/                  # 最终交付文件，只放这里
+    result.md / result.docx / result.pdf
+```
+
+不要把 `manifest.json`、`chunks/`、`final_chapters/` 等写到工作任务目录根。旧版本留在根目录的流程文件会在下次运行时自动迁移到 `process/`。
 
 ### 2. 列出待处理章节
 
@@ -106,7 +129,7 @@ git clone https://github.com/FUMO2007/document-pipeline.git `
 }
 ```
 
-`notes.js` 先读取 `notes_jobs.json` 的待处理章节，再只对这些章节并行启动 worker。worker 会写入 `final_chapters/<id>.md`，不会改动其他章节。
+`notes.js` 先读取 `process/notes_jobs.json` 的待处理章节，再只对这些章节并行启动 worker。worker 会写入 `process/final_chapters/<id>.md`，不会改动其他章节。
 
 ### 4. 校验并渲染
 
@@ -153,12 +176,12 @@ git clone https://github.com/FUMO2007/document-pipeline.git `
 
 - 输入文件按 SHA-256 判断是否变化。
 - 章节稿按去掉 `<!-- source: ... -->` 注释后的内容 hash 判断是否变化。
-- 未变化文件的章节、chunk、`final_chapters` 保留；变化或删除的输入清理旧产物。
+- 未变化文件的章节、chunk、`process/final_chapters` 保留；变化或删除的输入清理旧产物。
 - 输入有变化时清空 `output/` 和 `outputs`，避免交付过期文件。
 - OCR 缓存：图片按文件、PDF 按页。
 - 代码检查缓存：源码 hash + 编译器 + 平台。
 - 缓存默认位于 `%LOCALAPPDATA%\document-pipeline\cache`，可用 `DOCPIPE_CACHE_DIR` 覆盖。
-- manifest 中记录 `extractor_version`；提取器版本变化时不会静默复用旧任务，需要 `--force` 重建一次。
+- `process/manifest.json` 中记录 `extractor_version`；提取器版本变化时不会静默复用旧任务，需要 `--force` 重建一次。
 
 ## 目录结构
 
@@ -203,6 +226,7 @@ document-pipeline/
 - 章节识别（书签、标题、整文件回退）
 - 章节稿合并与 `--require-final-chapters`
 - `--resume`、章节稿复用、`notes-jobs`
+- 统一 `process/` 过程目录与旧布局自动迁移
 - workflow 与条件渲染
 - 图片 OCR、扫描 PDF OCR
 - OCR 与代码检查缓存

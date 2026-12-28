@@ -10,13 +10,14 @@ const skillDir = args.skill;
 if (!skillDir) {
   throw new Error("args.skill is required");
 }
+const processDir = args.processDir || `${workdir}\\process`;
 
 phase("读取待处理章节");
 
 const plan = await agent(
   [
     "你是 document-pipeline 的章节规划代理。",
-    `只读取 ${workdir}/notes_jobs.json，不要修改任何文件。`,
+    `只读取 ${processDir}\\notes_jobs.json，不要修改任何文件。`,
     "读取 profile 和 jobs 数组；只返回 profile 与待处理章节 id/title 列表。",
     "只处理 notes_jobs.json 中列出的待处理章节；不要编造章节，不要遗漏，也不要加入已完成章节。",
     "必须是符合 schema 的 JSON 对象。",
@@ -69,12 +70,13 @@ const results = await parallel(
       [
         `你是 document-pipeline 的章节 worker，只处理 notes_jobs.json 中 chapter_id=${chapter.id}（${chapter.title}）的任务。`,
         `工作任务目录：${workdir}`,
+        `过程目录：${processDir}`,
         `skill 目录：${skillDir}`,
         `profile：${plan.profile}`,
         `先读取 ${skillDir}\\prompts\\chapter_prompt.md 并严格遵循。`,
-        "该提示词里的 <WORK_DIR>、<CHAPTER_ID>、<PROFILE> 分别取上面的工作任务目录、章节 ID、profile。",
-        "必须读取 notes_jobs.json 中该任务的 raw/final/chunk_ids，并结合 manifest.json 中该章节的全部 chunks；不要只看一个 chunk。",
-        `只写 ${workdir}\\final_chapters\\${chapter.id}.md；不要修改其他章节或其他文件。`,
+        "该提示词里的 <WORK_DIR>、<PROCESS_DIR>、<CHAPTER_ID>、<PROFILE> 分别取上面的工作任务目录、过程目录、章节 ID、profile。",
+        "必须读取过程目录下 notes_jobs.json 中该任务的 raw/final/chunk_ids，并结合 manifest.json 中该章节的全部 chunks；不要只看一个 chunk。",
+        `只写 ${processDir}\\final_chapters\\${chapter.id}.md；不要修改其他章节或其他文件。`,
         "完成后只返回一行简短说明（不超过 80 字）：是否写入成功、是否需要人工复核。",
       ].join("\n"),
       {

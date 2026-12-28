@@ -5,13 +5,14 @@
 ## 输入
 
 - 工作任务目录：`<WORK_DIR>`
-- 块文件：`<WORK_DIR>/chunks/<CHUNK_ID>.md`
-- 元数据：`<WORK_DIR>/manifest.json` 中 id 为 `<CHUNK_ID>` 的条目
+- 过程目录：`<PROCESS_DIR>`（manifest 和块都在这个目录下）
+- 块文件：`<PROCESS_DIR>/chunks/<CHUNK_ID>.md`
+- 元数据：`<PROCESS_DIR>/manifest.json` 中 id 为 `<CHUNK_ID>` 的条目
 - profile：`<PROFILE>`；读取其中的 `notes_guidance`、`required_sections`
 
 ## 输出
 
-只写一个文件：`<WORK_DIR>/final_chunks/<CHUNK_ID>.md`。
+只写一个文件：`<PROCESS_DIR>/final_chunks/<CHUNK_ID>.md`。
 
 要求：
 

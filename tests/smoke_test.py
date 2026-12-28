@@ -152,7 +152,7 @@ def test_generic(root: Path, with_pdf: bool) -> Path | None:
     assert "示例文档" in md and "支持 Markdown 输入" in md
     assert "<!-- source:" not in md
     assert (work / "output" / "result.docx").exists() and (work / "output" / "result.docx").stat().st_size > 1000
-    validation = load_json(work / "reports" / "validation.json")
+    validation = load_json(work / "process" / "reports" / "validation.json")
     assert validation["ok"] is True
     if with_pdf:
         assert (work / "output" / "result.pdf").exists() and (work / "output" / "result.pdf").stat().st_size > 5000
@@ -172,10 +172,10 @@ def test_course_positive(root: Path) -> None:
     work = root / "course-work"
     # Leave profile on auto to also verify course detection.
     run_cli("run", "--input", str(sample), "--out", str(work), "--profile", "auto", "--formats", "md,docx")
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert manifest["profile"] == "course", manifest["profile"]
     assert (work / "output" / "result.md").exists() and (work / "output" / "result.docx").exists()
-    validation = load_json(work / "reports" / "validation.json")
+    validation = load_json(work / "process" / "reports" / "validation.json")
     assert validation["ok"] is True
     assert validation["checks"]["required_sections"] is True
     assert validation["checks"]["code_check"]["all_ok"] is True
@@ -190,7 +190,7 @@ def test_course_negative(root: Path) -> None:
     work = root / "bad-work"
     proc = run_cli("run", "--input", str(sample), "--out", str(work), "--profile", "course", "--formats", "md", expect=1)
     assert "ERROR:" in proc.stdout
-    validation = load_json(work / "reports" / "validation.json")
+    validation = load_json(work / "process" / "reports" / "validation.json")
     assert validation["ok"] is False
     assert validation["checks"]["code_check"]["all_ok"] is False
     assert not (work / "output" / "result.docx").exists()
@@ -202,15 +202,15 @@ def test_final_chunks(root: Path) -> None:
     sample.write_text("# 原标题\n\n原始正文。\n", encoding="utf-8")
     work = root / "rewrite-work"
     run_cli("extract", "--input", str(sample), "--out", str(work), "--profile", "generic")
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     chunk_id = manifest["chunks"][0]["id"]
-    (work / "final_chunks" / f"{chunk_id}.md").write_text(
+    (work / "process" / "final_chunks" / f"{chunk_id}.md").write_text(
         "# 改写标题\n\n改写后的正文。\n", encoding="utf-8"
     )
     run_cli("finalize", "--work", str(work), "--formats", "md")
     result = (work / "output" / "result.md").read_text(encoding="utf-8")
     assert "改写后的正文" in result and "原始正文" not in result
-    validation = load_json(work / "reports" / "validation.json")
+    validation = load_json(work / "process" / "reports" / "validation.json")
     assert validation["used_final_chunks"] == 1
     print("PASS final_chunks merge")
 
@@ -232,12 +232,12 @@ def test_require_final_chapters(root: Path) -> None:
     )
     assert "缺少 final_chapters" in proc.stdout
     assert not (work / "output" / "result.md").exists()
-    validation = load_json(work / "reports" / "validation.json")
+    validation = load_json(work / "process" / "reports" / "validation.json")
     assert validation["require_final_chapters"] is True
     assert validation["missing_final_chapters"] == ["ch001", "ch002"]
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     for chapter in manifest["chapters"]:
-        (work / chapter["final"]).write_text(
+        (work / "process" / chapter["final"]).write_text(
             f"# {chapter['title']}\n\n已整理内容。\n", encoding="utf-8"
         )
     run_cli(
@@ -286,9 +286,9 @@ def test_office_inputs(root: Path) -> None:
 def test_pdf_input(root: Path, pdf_path: Path) -> None:
     work = root / "pdf-work"
     run_cli("extract", "--input", str(pdf_path), "--out", str(work), "--profile", "generic")
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert manifest["chunks"], "PDF extraction produced no chunks"
-    normalized = (work / "normalized" / "result.md").read_text(encoding="utf-8")
+    normalized = (work / "process" / "normalized" / "result.md").read_text(encoding="utf-8")
     assert "示例文档" in normalized
     run_cli("finalize", "--work", str(work), "--formats", "md")
     assert (work / "output" / "result.md").exists()
@@ -308,7 +308,7 @@ def test_workflow(root: Path) -> None:
     assert "STAGE render (render) OK" in proc.stdout
     assert (work / "output" / "result.md").exists()
     assert (work / "output" / "result.docx").exists()
-    assert load_json(work / "reports" / "validation.json")["ok"] is True
+    assert load_json(work / "process" / "reports" / "validation.json")["ok"] is True
 
     only = root / "workflow-only"
     proc = run_cli(
@@ -317,8 +317,8 @@ def test_workflow(root: Path) -> None:
         "--profile", "generic",
     )
     assert "STAGE extract (extract) OK" in proc.stdout
-    assert (only / "manifest.json").exists()
-    assert not (only / "reports" / "validation.json").exists()
+    assert (only / "process" / "manifest.json").exists()
+    assert not (only / "process" / "reports" / "validation.json").exists()
     print("PASS workflow full + extract_only")
 
 
@@ -334,7 +334,7 @@ def test_workflow_condition(root: Path) -> None:
     )
     assert "STAGE render (render) SKIP" in proc.stdout
     assert not (work / "output" / "result.docx").exists()
-    assert load_json(work / "reports" / "validation.json")["ok"] is False
+    assert load_json(work / "process" / "reports" / "validation.json")["ok"] is False
     print("PASS workflow conditional render skip")
 
 
@@ -365,8 +365,8 @@ def test_ocr_inputs(root: Path) -> None:
         "extract", "--input", str(scanned_pdf), "--out", str(work),
         "--profile", "generic", "--ocr", "auto",
     )
-    manifest = load_json(work / "manifest.json")
-    chunk_text = (work / manifest["chunks"][0]["raw"]).read_text(encoding="utf-8")
+    manifest = load_json(work / "process" / "manifest.json")
+    chunk_text = (work / "process" / manifest["chunks"][0]["raw"]).read_text(encoding="utf-8")
     assert "课程讲义" in chunk_text
 
     work = root / "ocr-never"
@@ -387,11 +387,11 @@ def test_incremental(root: Path) -> None:
     )
     work = root / "incremental-work"
     run_cli("extract", "--input", str(sample), "--out", str(work), "--profile", "generic")
-    first = load_json(work / "manifest.json")
+    first = load_json(work / "process" / "manifest.json")
     first_ids = [chapter["id"] for chapter in first["chapters"]]
     assert len(first_ids) == 2
     for chapter in first["chapters"]:
-        (work / chapter["final"]).write_text(
+        (work / "process" / chapter["final"]).write_text(
             f"# {chapter['title']}\n\n旧笔记 {chapter['id']}\n",
             encoding="utf-8",
         )
@@ -401,7 +401,7 @@ def test_incremental(root: Path) -> None:
         "--profile", "generic", "--resume",
     )
     assert "RESUME=no-change" in proc.stdout
-    second = load_json(work / "manifest.json")
+    second = load_json(work / "process" / "manifest.json")
     assert [c["id"] for c in second["chapters"]] == first_ids
 
     sample.write_text(
@@ -414,22 +414,78 @@ def test_incremental(root: Path) -> None:
     )
     assert "RESUME=changed" in proc.stdout
     assert "REUSED_CHAPTER_FINALS=1" in proc.stdout
-    third = load_json(work / "manifest.json")
+    third = load_json(work / "process" / "manifest.json")
     assert [c["id"] for c in third["chapters"]] == ["ch003", "ch004"]
-    assert "旧笔记 ch001" in (work / third["chapters"][0]["final"]).read_text(encoding="utf-8")
-    assert not (work / third["chapters"][1]["final"]).exists()
-    assert not (work / "final_chapters" / "ch001.md").exists()
+    assert "旧笔记 ch001" in (work / "process" / third["chapters"][0]["final"]).read_text(encoding="utf-8")
+    assert not (work / "process" / third["chapters"][1]["final"]).exists()
+    assert not (work / "process" / "final_chapters" / "ch001.md").exists()
 
     proc = run_cli("notes-jobs", "--work", str(work))
     assert "NOTES_JOBS=1" in proc.stdout
-    jobs = load_json(work / "notes_jobs.json")
+    jobs = load_json(work / "process" / "notes_jobs.json")
     assert [job["chapter_id"] for job in jobs["jobs"]] == ["ch004"]
-    (work / third["chapters"][1]["final"]).write_text(
+    (work / "process" / third["chapters"][1]["final"]).write_text(
         f"# {third['chapters'][1]['title']}\n\n新笔记。\n", encoding="utf-8"
     )
     proc = run_cli("notes-jobs", "--work", str(work))
     assert "NO_PENDING_CHAPTERS" in proc.stdout
     print("PASS incremental resume + chapter final reuse + notes-jobs")
+
+
+def test_process_layout(root: Path) -> None:
+    sample = root / "layout.md"
+    sample.write_text("# 布局测试\n\n正文内容。\n", encoding="utf-8")
+    work = root / "layout-work"
+    run_cli(
+        "extract",
+        "--input", str(sample),
+        "--out", str(work),
+        "--profile", "generic",
+    )
+    assert (work / "process" / "manifest.json").exists()
+    assert not (work / "manifest.json").exists()
+    for name in (
+        "chapters",
+        "final_chapters",
+        "chunks",
+        "final_chunks",
+        "normalized",
+        "reports",
+    ):
+        assert (work / "process" / name).is_dir(), name
+    for name in (
+        "manifest.json",
+        "chapters",
+        "chunks",
+        "normalized",
+        "reports",
+        "final_chapters",
+        "final_chunks",
+        "final.md",
+        "notes_jobs.json",
+    ):
+        assert not (work / name).exists(), name
+    run_cli("finalize", "--work", str(work), "--formats", "md")
+    assert (work / "process" / "final.md").exists()
+    assert (work / "process" / "reports" / "validation.json").exists()
+    assert (work / "output" / "result.md").exists()
+    print("PASS process folder layout")
+
+    legacy = root / "legacy-layout-work"
+    shutil.copytree(work, legacy)
+    process = legacy / "process"
+    for child in list(process.iterdir()):
+        shutil.move(str(child), str(legacy / child.name))
+    process.rmdir()
+    assert (legacy / "manifest.json").exists()
+    assert not (legacy / "process").exists()
+    proc = run_cli("finalize", "--work", str(legacy), "--formats", "md")
+    assert "MIGRATED_LAYOUT=legacy->process" in proc.stdout
+    assert (legacy / "process" / "manifest.json").exists()
+    assert not (legacy / "manifest.json").exists()
+    assert not (legacy / "chunks").exists()
+    assert (legacy / "output" / "result.md").exists()
+    print("PASS legacy process layout migration")
 
 
 def test_chapters(root: Path) -> None:
@@ -440,24 +496,24 @@ def test_chapters(root: Path) -> None:
     )
     work = root / "chapter-md-work"
     run_cli("extract", "--input", str(sample), "--out", str(work), "--profile", "generic")
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert manifest["chapter_count"] == 2
     assert [c["title"] for c in manifest["chapters"]] == ["第1章 甲", "第2章 乙"]
     for chapter in manifest["chapters"]:
         assert chapter["detection"] == "heading"
         assert chapter["chunk_ids"]
-        assert (work / chapter["raw"]).exists()
+        assert (work / "process" / chapter["raw"]).exists()
         for chunk_id in chapter["chunk_ids"]:
             chunk = next(c for c in manifest["chunks"] if c["id"] == chunk_id)
             assert chunk["chapter_id"] == chapter["id"]
-        (work / chapter["final"]).write_text(
+        (work / "process" / chapter["final"]).write_text(
             f"# {chapter['title']}\n\n改写 {chapter['id']}\n", encoding="utf-8-sig"
         )
     run_cli("finalize", "--work", str(work), "--formats", "md")
     result = (work / "output" / "result.md").read_text(encoding="utf-8")
     assert "改写 ch001" in result and "改写 ch002" in result
     assert "第一章原文" not in result
-    validation = load_json(work / "reports" / "validation.json")
+    validation = load_json(work / "process" / "reports" / "validation.json")
     assert validation["used_final_chapters"] == 2
     assert validation["used_final_chunks"] == 0
     print("PASS chapter manifest + final_chapters merge")
@@ -476,7 +532,7 @@ def test_chapters(root: Path) -> None:
         "extract", "--input", str(heading_pdf), "--out", str(work),
         "--profile", "generic", "--ocr", "never",
     )
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert [c["title"] for c in manifest["chapters"]] == [
         "Chapter 1 Alpha",
         "Chapter 2 Beta",
@@ -500,7 +556,7 @@ def test_chapters(root: Path) -> None:
         "extract", "--input", str(outline_pdf), "--out", str(work),
         "--profile", "generic", "--ocr", "never",
     )
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert [c["title"] for c in manifest["chapters"]] == [
         "Chapter 1 Outline",
         "Chapter 2 Outline",
@@ -521,7 +577,7 @@ def test_chapters(root: Path) -> None:
         "extract", "--input", str(fallback_pdf), "--out", str(work),
         "--profile", "generic", "--ocr", "never",
     )
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert manifest["chapter_count"] == 1
     assert manifest["chapters"][0]["title"] == fallback_pdf.stem
     assert manifest["chapters"][0]["detection"] == "file"
@@ -542,7 +598,7 @@ def test_chapters(root: Path) -> None:
         "extract", "--input", str(docx_path), "--out", str(work),
         "--profile", "generic",
     )
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert [c["title"] for c in manifest["chapters"]] == ["第1章 DOCX", "第2章 DOCX"]
     assert all(c["detection"] == "heading" for c in manifest["chapters"])
     print("PASS DOCX chapters")
@@ -559,7 +615,7 @@ def test_chapters(root: Path) -> None:
         "extract", "--input", str(pptx_path), "--out", str(work),
         "--profile", "generic",
     )
-    manifest = load_json(work / "manifest.json")
+    manifest = load_json(work / "process" / "manifest.json")
     assert [c["title"] for c in manifest["chapters"]] == [
         "Chapter 1 Slides",
         "Chapter 2 Slides",
@@ -590,6 +646,7 @@ def main() -> int:
         test_workflow_condition(root)
         test_ocr_inputs(root)
         test_incremental(root)
+        test_process_layout(root)
         test_chapters(root)
         if pdf_path is not None:
             test_pdf_input(root, pdf_path)

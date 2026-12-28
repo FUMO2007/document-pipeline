@@ -33,6 +33,23 @@ PROFILE_DIR = SKILL_DIR / "profiles"
 ASSETS_DIR = SKILL_DIR / "assets"
 SUPPORTED_FORMATS = ("md", "docx", "pdf")
 EXTRACTOR_VERSION = "1"
+PROCESS_DIRNAME = "process"
+PROCESS_SUBDIRS = (
+    "chapters",
+    "final_chapters",
+    "chunks",
+    "final_chunks",
+    "normalized",
+    "reports",
+)
+PROCESS_FILES = (
+    "manifest.json",
+    "final.md",
+    "draft.md",
+    "result.html",
+    "notes_jobs.json",
+)
+LEGACY_PROCESS_DIRS = ("final_chapters_full",)
 FRONT_MATTER_TITLES = ("前言", "序", "序言", "目录", "封面")
 KEYWORDS = {
     "course": [
@@ -129,23 +146,55 @@ def _doc_id(raw: str) -> str:
     return value or "document"
 
 
-def _clean_generated(out: Path) -> None:
-    for name in (
-        "chapters",
-        "final_chapters",
-        "chunks",
-        "final_chunks",
-        "normalized",
-        "reports",
-        "output",
-    ):
-        target = out / name
-        if target.exists():
-            shutil.rmtree(target)
-    for name in ("manifest.json", "final.md", "result.html"):
-        target = out / name
-        if target.exists():
-            target.unlink()
+def process_dir(work: Path) -> Path:
+    return work / PROCESS_DIRNAME
+
+
+def _manifest_path(work: Path) -> Path:
+    return process_dir(work) / "manifest.json"
+
+
+def _ensure_layout(work: Path) -> Path:
+    """Return the process directory, migrating the legacy root layout if needed."""
+    work = work.resolve()
+    process = process_dir(work)
+    legacy_manifest = work / "manifest.json"
+    if legacy_manifest.exists():
+        if (process / "manifest.json").exists():
+            raise PipelineError(
+                f"检测到新旧两套任务布局：{work}\\manifest.json 与 "
+                f"{process}\\manifest.json 同时存在，请先人工确认要保留哪一套"
+            )
+        moves: list[tuple[Path, Path]] = []
+        for name in PROCESS_SUBDIRS + LEGACY_PROCESS_DIRS:
+            source = work / name
+            if source.exists():
+                target = process / name
+                if target.exists():
+                    raise PipelineError(f"迁移旧布局时目标已存在：{target}")
+                moves.append((source, target))
+        for name in PROCESS_FILES:
+            source = work / name
+            if source.exists():
+                target = process / name
+                if target.exists():
+                    raise PipelineError(f"迁移旧布局时目标已存在：{target}")
+                moves.append((source, target))
+        process.mkdir(parents=True, exist_ok=True)
+        for source, target in moves:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(source), str(target))
+        print(f"MIGRATED_LAYOUT=legacy->process; WORKDIR={work}")
+    return process
+
+
+def _clean_generated(work: Path) -> None:
+    process = process_dir(work)
+    if process.exists():
+        shutil.rmtree(process)
+    output = work / "output"
+    if output.exists():
+        shutil.rmtree(output)
 
 
 def _unlink_if_exists(path: Path) -> None:
@@ -222,17 +271,19 @@ def _clean_input_artifacts(
 
 
 def _clean_stale_outputs(out: Path) -> None:
+    process = process_dir(out)
     output = out / "output"
     if output.exists():
         shutil.rmtree(output, ignore_errors=True)
     for name in (
         "final.md",
+        "draft.md",
         "result.html",
         "notes_jobs.json",
         "reports/validation.json",
         "reports/code.json",
     ):
-        _unlink_if_exists(out / name)
+        _unlink_if_exists(process / name)
 
 
 def _chapter_content_hash(text: str) -> str:
@@ -260,7 +311,8 @@ def extract_job(
     if out == input_path or (input_path.is_dir() and out == input_path):
         raise PipelineError("输出目录不能与输入路径相同")
 
-    manifest_path = out / "manifest.json"
+    process = _ensure_layout(out)
+    manifest_path = _manifest_path(out)
     existing: dict | None = None
     if manifest_path.exists():
         if force:
@@ -302,16 +354,10 @@ def extract_job(
     if force:
         _clean_generated(out)
     out.mkdir(parents=True, exist_ok=True)
-    for name in (
-        "chapters",
-        "final_chapters",
-        "chunks",
-        "final_chunks",
-        "normalized",
-        "reports",
-        "output",
-    ):
-        (out / name).mkdir(parents=True, exist_ok=True)
+    process.mkdir(parents=True, exist_ok=True)
+    (out / "output").mkdir(parents=True, exist_ok=True)
+    for name in PROCESS_SUBDIRS:
+        (process / name).mkdir(parents=True, exist_ok=True)
 
     current_hashes = {str(path.resolve()): cache.file_sha256(path) for path in files}
     current_keys = set(current_hashes)
@@ -334,7 +380,7 @@ def extract_job(
             reusable[key] = bool(
                 old_entry is not None
                 and old_entry.get("source_hash") == current_hashes[key]
-                and _input_artifacts_exist(out, old_entry, old_chapters, old_chunks)
+                and _input_artifacts_exist(process, old_entry, old_chapters, old_chunks)
             )
         # Chapter notes are expensive to regenerate.  If a file changed but a
         # chapter's cleaned text is identical, reuse that chapter's final note.
@@ -349,8 +395,8 @@ def extract_job(
                 old_chapter = old_chapters.get(chapter_id)
                 if not old_chapter:
                     continue
-                old_raw = out / old_chapter.get("raw", "")
-                old_final = out / old_chapter.get("final", "")
+                old_raw = process / old_chapter.get("raw", "")
+                old_final = process / old_chapter.get("final", "")
                 if not old_raw.exists() or not old_final.exists():
                     continue
                 if old_final.stat().st_size <= 0:
@@ -363,7 +409,7 @@ def extract_job(
                 reusable_chapter_finals[_chapter_content_hash(raw_text)] = final_text
         for key, old_entry in old_inputs.items():
             if key not in current_keys or not reusable.get(key, False):
-                _clean_input_artifacts(out, old_entry, old_chapters, old_chunks)
+                _clean_input_artifacts(process, old_entry, old_chapters, old_chunks)
                 changes = True
         next_chapter = _id_counter(existing.get("chapters", []), "ch") + 1
         next_chunk = _id_counter(existing.get("chunks", []), "c") + 1
@@ -388,6 +434,7 @@ def extract_job(
         manifest["profile_config"] = profile
         manifest["ocr_mode"] = ocr_mode
         manifest["extractor_version"] = EXTRACTOR_VERSION
+        manifest["layout_version"] = 2
         manifest["updated_at"] = _now()
     else:
         doc_title = title or (input_path.stem if input_path.is_file() else input_path.name)
@@ -401,6 +448,7 @@ def extract_job(
             "profile_config": profile,
             "ocr_mode": ocr_mode,
             "extractor_version": EXTRACTOR_VERSION,
+            "layout_version": 2,
             "created_at": _now(),
             "updated_at": _now(),
             "input_path": str(input_path),
@@ -487,7 +535,7 @@ def extract_job(
                 comment = f"<!-- source: {path.name}{loc} -->"
                 chunk_text = f"# {title_text}\n\n{comment}\n\n{body}"
                 raw_rel = f"chunks/{chunk_id}.md"
-                (out / raw_rel).write_text(
+                (process / raw_rel).write_text(
                     normalize_markdown(chunk_text), encoding="utf-8"
                 )
                 normalized_parts.append(f"# {title_text}\n\n{body}")
@@ -514,14 +562,14 @@ def extract_job(
                 input_entry["chunk_ids"].append(chunk_id)
 
             chapter_text = f"# {chapter_title}\n\n" + "\n\n".join(chapter_parts)
-            (out / chapter_record["raw"]).write_text(
+            (process / chapter_record["raw"]).write_text(
                 normalize_markdown(chapter_text), encoding="utf-8"
             )
             reused_final = reusable_chapter_finals.get(
                 _chapter_content_hash(chapter_text)
             )
             if reused_final is not None:
-                (out / chapter_record["final"]).write_text(
+                (process / chapter_record["final"]).write_text(
                     normalize_markdown(reused_final), encoding="utf-8"
                 )
                 reused_chapter_finals += 1
@@ -532,11 +580,11 @@ def extract_job(
 
         manifest["inputs"].append(input_entry)
         normalized_name = f"{path.stem}.md"
-        normalized_path = out / "normalized" / normalized_name
+        normalized_path = process / "normalized" / normalized_name
         suffix = 2
         while normalized_path.exists():
             normalized_name = f"{path.stem}_{suffix}.md"
-            normalized_path = out / "normalized" / normalized_name
+            normalized_path = process / "normalized" / normalized_name
             suffix += 1
         normalized_path.write_text(
             normalize_markdown("\n\n".join(normalized_parts)), encoding="utf-8"
@@ -565,11 +613,12 @@ def extract_job(
         manifest.setdefault("outputs", {})
     _write_json(manifest_path, manifest)
     draft = "\n\n".join(
-        (out / chunk["raw"]).read_text(encoding="utf-8").strip()
+        (process / chunk["raw"]).read_text(encoding="utf-8").strip()
         for chunk in manifest["chunks"]
     )
-    (out / "draft.md").write_text(normalize_markdown(draft), encoding="utf-8")
+    (process / "draft.md").write_text(normalize_markdown(draft), encoding="utf-8")
     print(f"WORKDIR={out}")
+    print(f"PROCESS_DIR={process}")
     print(
         f"PROFILE={profile_id}; CHAPTERS={len(manifest['chapters'])}; "
         f"CHUNKS={len(manifest['chunks'])}; TITLE={manifest['title']}"
@@ -611,7 +660,8 @@ def _check_required_sections(text: str, required: list[str]) -> list[str]:
 
 def _load_job(work: Path) -> tuple[Path, dict, dict, list[dict]]:
     work = work.resolve()
-    manifest_path = work / "manifest.json"
+    _ensure_layout(work)
+    manifest_path = _manifest_path(work)
     if not manifest_path.exists():
         raise PipelineError(f"找不到 manifest.json：{manifest_path}")
     manifest = _read_json(manifest_path)
@@ -625,6 +675,7 @@ def _load_job(work: Path) -> tuple[Path, dict, dict, list[dict]]:
 def _merge_job(
     work: Path, manifest: dict, chunks: list[dict]
 ) -> tuple[str, int, int, int, list[str]]:
+    process = process_dir(work)
     raw_parts: list[str] = []
     used_final = 0
     used_raw = 0
@@ -633,8 +684,8 @@ def _merge_job(
 
     def read_chunk(chunk: dict) -> str | None:
         nonlocal used_final, used_raw
-        final_path = work / chunk["final"]
-        raw_path = work / chunk["raw"]
+        final_path = process / chunk["final"]
+        raw_path = process / chunk["raw"]
         if final_path.exists() and final_path.stat().st_size > 0:
             used_final += 1
             return final_path.read_text(encoding="utf-8-sig")
@@ -648,7 +699,7 @@ def _merge_job(
         chunk_by_id = {chunk["id"]: chunk for chunk in chunks if "id" in chunk}
         for chapter in chapters:
             final_rel = chapter.get("final")
-            final_path = work / final_rel if final_rel else None
+            final_path = process / final_rel if final_rel else None
             if final_path is not None and final_path.exists() and final_path.stat().st_size > 0:
                 raw_parts.append(
                     strip_source_comments(final_path.read_text(encoding="utf-8-sig")).strip()
@@ -674,13 +725,14 @@ def _merge_job(
             raw_parts.append(strip_source_comments(text).strip())
 
     final_text = normalize_markdown("\n\n".join(raw_parts))
-    (work / "final.md").write_text(final_text, encoding="utf-8")
+    (process / "final.md").write_text(final_text, encoding="utf-8")
     return final_text, used_final, used_raw, used_final_chapters, missing
 
 
 def validate_job(work: Path, require_final_chapters: bool = False) -> dict:
     """合并 final_chunks/raw，执行全部校验并写出报告；不渲染。"""
     work, manifest, profile, chunks = _load_job(work)
+    process = process_dir(work)
     final_text, used_final, used_raw, used_final_chapters, missing = _merge_job(
         work, manifest, chunks
     )
@@ -691,7 +743,7 @@ def validate_job(work: Path, require_final_chapters: bool = False) -> dict:
     missing_final_chapters: list[str] = []
     for chapter in chapters:
         final_rel = chapter.get("final")
-        final_path = work / final_rel if final_rel else None
+        final_path = process / final_rel if final_rel else None
         if (
             final_path is None
             or not final_path.exists()
@@ -742,7 +794,7 @@ def validate_job(work: Path, require_final_chapters: bool = False) -> dict:
 
     code_report: dict = {"enabled": False, "all_ok": True, "errors": [], "summary": {"total": 0, "failures": 0}}
     if profile.get("code_check", False):
-        code_report = codecheck.run_codecheck(final_text, work / "reports" / "code.json")
+        code_report = codecheck.run_codecheck(final_text, process / "reports" / "code.json")
         validation["checks"]["code_check"] = {
             "all_ok": bool(code_report.get("all_ok")),
             "summary": code_report.get("summary", {}),
@@ -752,7 +804,7 @@ def validate_job(work: Path, require_final_chapters: bool = False) -> dict:
             for item in code_report.get("errors", []):
                 errors.append(f"代码验证失败（第 {item.get('line')} 行，{item.get('status')}）：{item.get('message')}")
     else:
-        _write_json(work / "reports" / "code.json", code_report)
+        _write_json(process / "reports" / "code.json", code_report)
 
     if used_raw:
         warnings.append(f"{used_raw} 个块使用原始抽取（尚未整理）；如果用户要求整理内容，请先补齐 final_chunks/。")
@@ -772,20 +824,18 @@ def validate_job(work: Path, require_final_chapters: bool = False) -> dict:
     validation["ok"] = not errors
     validation["finished_at"] = _now()
     manifest["status"] = "validated" if validation["ok"] else "validation_failed"
-    _write_json(work / "reports" / "validation.json", validation)
+    _write_json(process / "reports" / "validation.json", validation)
     _write_json(_manifest_path(work), manifest)
     return validation
-
-
-def _manifest_path(work: Path) -> Path:
-    return work / "manifest.json"
 
 
 def render_finalized(work: Path, formats: list[str]) -> tuple[bool, dict]:
     """读取已校验的 final.md 并按 formats 渲染。"""
     work = work.resolve()
+    _ensure_layout(work)
+    process = process_dir(work)
     manifest_path = _manifest_path(work)
-    validation_path = work / "reports" / "validation.json"
+    validation_path = process / "reports" / "validation.json"
     if not manifest_path.exists():
         raise PipelineError(f"找不到 manifest.json：{manifest_path}")
     if not validation_path.exists():
@@ -794,7 +844,7 @@ def render_finalized(work: Path, formats: list[str]) -> tuple[bool, dict]:
     validation = _read_json(validation_path)
     if not validation.get("ok"):
         raise PipelineError("校验未通过，不能渲染")
-    final_path = work / "final.md"
+    final_path = process / "final.md"
     if not final_path.exists():
         raise PipelineError(f"找不到 final.md：{final_path}")
     final_text = final_path.read_text(encoding="utf-8")
@@ -804,7 +854,7 @@ def render_finalized(work: Path, formats: list[str]) -> tuple[bool, dict]:
             manifest.get("title") or manifest.get("doc_id") or "Document",
             formats,
             work / "output",
-            work,
+            process,
             ASSETS_DIR,
         )
         validation["outputs"] = outputs
@@ -817,7 +867,7 @@ def render_finalized(work: Path, formats: list[str]) -> tuple[bool, dict]:
         manifest["outputs"] = {}
         manifest["status"] = "failed"
     validation["finished_at"] = _now()
-    _write_json(work / "reports" / "validation.json", validation)
+    _write_json(process / "reports" / "validation.json", validation)
     _write_json(manifest_path, manifest)
     return validation["ok"], validation
 
@@ -944,12 +994,13 @@ def cmd_profiles(args: argparse.Namespace) -> int:
 
 def notes_jobs(work: Path) -> list[dict]:
     work, manifest, profile, chunks = _load_job(work)
+    process = process_dir(work)
     chunk_by_id = {chunk["id"]: chunk for chunk in chunks}
     jobs: list[dict] = []
     skill_dir = HERE.parent
     for chapter in manifest.get("chapters", []):
         final_rel = chapter.get("final")
-        final_path = work / final_rel if final_rel else None
+        final_path = process / final_rel if final_rel else None
         if final_path is not None and final_path.exists() and final_path.stat().st_size > 0:
             continue
         jobs.append(
@@ -972,6 +1023,8 @@ def notes_jobs(work: Path) -> list[dict]:
                 "slides": chapter.get("slides"),
                 "profile": manifest.get("profile"),
                 "workdir": str(work),
+                "process_dir": str(process),
+                "output_dir": str(work / "output"),
                 "skill_dir": str(skill_dir),
                 "manifest": "manifest.json",
                 "prompt": str(skill_dir / "prompts" / "chapter_prompt.md"),
@@ -984,13 +1037,16 @@ def notes_jobs(work: Path) -> list[dict]:
 def cmd_notes_jobs(args: argparse.Namespace) -> int:
     work = Path(args.work).resolve()
     jobs = notes_jobs(work)
+    process = process_dir(work)
     payload = {
         "schema": 1,
         "workdir": str(work),
-        "profile": _read_json(work / "manifest.json").get("profile"),
+        "process_dir": str(process),
+        "output_dir": str(work / "output"),
+        "profile": _read_json(_manifest_path(work)).get("profile"),
         "jobs": jobs,
     }
-    job_path = work / "notes_jobs.json"
+    job_path = process / "notes_jobs.json"
     _write_json(job_path, payload)
     if jobs:
         print(f"NOTES_JOBS={len(jobs)}; FILE={job_path}")
@@ -1003,7 +1059,7 @@ def cmd_notes_jobs(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="通用文档处理流水线")
-    parser.add_argument("--version", action="version", version="document-pipeline 0.4.0")
+    parser.add_argument("--version", action="version", version="document-pipeline 0.5.0")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("extract", help="提取并分块")
